@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+# regenerable artifacts
+data/processed/
+# third-party source data (includes published journal PDFs): fetch it, don't redistribute it (see README)
+data/raw/
