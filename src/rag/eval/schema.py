@@ -30,9 +30,10 @@ class Style(str, Enum):
 
 class GoldRef(BaseModel):
     doc_id: str                          # e.g. "pdf:NCT03088813", "fda:pembrolizumab"
-    section: str | None = None           # None = any section of that doc counts
+    section: str | list[str] | None = None  # str, list (any of these counts), or None = any section
     quote: str | None = None             # verbatim evidence snippet (checked by scripts/check_candidates.py)
     also_doc_ids: list[str] = Field(default_factory=list)  # equivalent docs (e.g. the PubMed XML of the same paper)
+    alt_refs: list["GoldRef"] = Field(default_factory=list)  # other places that also answer the fact (any one counts)
 
 
 class GoldItem(BaseModel):

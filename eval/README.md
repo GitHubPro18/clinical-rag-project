@@ -44,5 +44,29 @@ of the reference project's retrieval quality came from the trial ID leaking into
 ## Rules
 - Section is the heading as it appears in the text (`Results`, `Adverse Reactions`, `Eligibility`). Use `null` only if the whole
   document is acceptable evidence.
-- Do not look at retriever output while labeling. Do not copy the reference repo's `ground_truth_final.json`.
+- Do not look at retriever output while labeling. Do not copy the reference repo's `ground_truth_final.json` into the golden set.
 - Freeze the file before reporting `test` numbers. Tune only on `dev`.
+
+## Second benchmark: `reference_set.jsonl`
+The reference project's 200 questions (10 templates x 20 trials), rebuilt by `python scripts/build_reference_set.py`
+from their `ground_truth_final.json`. Edit the script, not the `.jsonl`. Questions are theirs (MIT licence,
+Copyright (c) 2026 Andres Rogers).
+
+| item | question |
+|---|---|
+| `gtNNNa` (`with_id`) | their wording, naming the NCT id and official title |
+| `gtNNNb` (`no_id`) | same template, the trial replaced by a short description |
+
+- **Gold is trial-level.** Any section of the trial's PDF or PubMed record counts. It tests "found the right study",
+  not "found the right passage". The two LEAP-007 trials share one paper, so either one's files count.
+- **Their answers and source chunks are not used.** The chunks came from their own retriever, and spot checks found
+  wrong answers (rows 6, 27, 137, 172: another trial's numbers, or the wrong kind of rate).
+- **40 items are `unanswerable`** (the "AI innovations" template). Leave them out of retrieval metrics
+  (`item.answerable`) and use them to test abstention.
+- **Split is by trial**, so no trial appears in both `dev` and `test`.
+- **Known limits:** an FDA label that repeats a trial's results counts as a miss; some trials' files are conference
+  abstract books or overview papers that hold little about the trial, so trial-level hits can be generous or empty
+  of the actual answer.
+- **Not comparable with their published numbers:** different chunking and a different definition of a hit.
+
+Report it beside the golden set, never instead of it: `with_id` minus `no_id` is how much the trial name was helping.

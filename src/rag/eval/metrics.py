@@ -21,26 +21,45 @@ def _norm(s: str | None) -> str | None:
     return None if s is None else " ".join(s.casefold().split())
 
 
-def matches(item: Retrieved, ref: GoldRef) -> bool:
+def _own_match(item: Retrieved, ref: GoldRef) -> bool:
     if item[0] != ref.doc_id and item[0] not in ref.also_doc_ids:
         return False
     if ref.section is None:
         return True
-    return _norm(item[1]) == _norm(ref.section)
+    wanted = ref.section if isinstance(ref.section, list) else [ref.section]
+    return _norm(item[1]) in {_norm(s) for s in wanted}
+
+
+def matches(item: Retrieved, ref: GoldRef) -> bool:
+    return _own_match(item, ref) or any(matches(item, alt) for alt in ref.alt_refs)
 
 
 def _credit(retrieved: Sequence[Retrieved], gold: Sequence[GoldRef], k: int) -> list[int]:
-    """For each rank in top-k, 1 if it newly satisfies a not-yet-matched gold ref."""
-    used: set[int] = set()
-    out: list[int] = []
-    for item in retrieved[:k]:
-        hit = 0
-        for gi, ref in enumerate(gold):
-            if gi not in used and matches(item, ref):
-                used.add(gi)
-                hit = 1
-                break
-        out.append(hit)
+    """For each rank in top-k, 1 if it is matched to a distinct gold ref.
+
+    Maximum bipartite matching (Kuhn's augmenting paths) between ranks and gold refs.
+    Ranks are processed in order, and an earlier rank that is matched is never
+    unmatched by a later augmentation, so ties go to earlier ranks. Greedy assignment
+    can undercount: a rank may grab a gold ref that a later rank needed exclusively.
+    """
+    items = list(retrieved[:k])
+    adj = [[gi for gi, ref in enumerate(gold) if matches(item, ref)] for item in items]
+    gold_owner: dict[int, int] = {}  # gold index -> rank index
+
+    def augment(r: int, seen: set[int]) -> bool:
+        for gi in adj[r]:
+            if gi in seen:
+                continue
+            seen.add(gi)
+            if gi not in gold_owner or augment(gold_owner[gi], seen):
+                gold_owner[gi] = r
+                return True
+        return False
+
+    out = [0] * len(items)
+    for r in range(len(items)):
+        if adj[r] and augment(r, set()):
+            out[r] = 1
     return out
 
 

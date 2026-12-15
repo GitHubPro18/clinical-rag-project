@@ -77,3 +77,34 @@ def test_splits_keep_pairs_together_and_are_deterministic():
     assert all(len(s) == 1 for s in by_pair.values())
     assert {it.split for it in out} == {"dev", "test"}
     assert [i.split for i in assign_splits(items)] == [i.split for i in out]
+
+
+def test_section_list_matches_any_listed_section():
+    ref = GoldRef(doc_id="pdf:A", section=["Abstract", "Results"])
+    assert hit_at_k([("pdf:A", "results")], [ref], 1) == 1.0
+    assert hit_at_k([("pdf:A", "Methods")], [ref], 1) == 0.0
+
+
+def test_alternative_locations_count_once_as_one_fact():
+    ref = GoldRef(doc_id="pdf:A", section="Results",
+                  alt_refs=[GoldRef(doc_id="fda:x", section="clinical_studies")])
+    assert hit_at_k([("fda:x", "clinical_studies")], [ref], 1) == 1.0
+    assert recall_at_k([("fda:x", "clinical_studies"), ("pdf:A", "Results")], [ref], 2) == 1.0
+
+
+def test_matching_is_maximum_not_greedy():
+    # Greedy would give rank 1 to the section=None ref and leave the Results ref unmatched.
+    gold = [GoldRef(doc_id="pdf:A"), GoldRef(doc_id="pdf:A", section="Results")]
+    got = [("pdf:A", "Results"), ("pdf:A", "Abstract")]
+    assert recall_at_k(got, gold, 2) == 1.0
+    assert reciprocal_rank(got, gold, 2) == 1.0
+    assert hit_at_k(got, gold, 1) == 1.0
+
+
+def test_also_doc_ids_do_not_relax_section():
+    ref = GoldRef(doc_id="primary", section="Results", also_doc_ids=["alt_doc"])
+    assert hit_at_k([("alt_doc", "Abstract")], [ref], 1) == 0.0
+    equiv = GoldRef(doc_id="primary", section="Results",
+                    alt_refs=[GoldRef(doc_id="alt_doc", section="Abstract")])
+    assert hit_at_k([("alt_doc", "Abstract")], [equiv], 1) == 1.0
+

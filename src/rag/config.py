@@ -16,6 +16,7 @@ AACT_CSV = RAW / "aact" / "master_ai_trials_dataset.csv"
 TEXT_DIR = PROCESSED / "text"
 EVAL_DIR = ROOT / "eval"
 GOLD_PATH = EVAL_DIR / "golden_set.jsonl"
+REFERENCE_PATH = EVAL_DIR / "reference_set.jsonl"
 RESULTS_CSV = ROOT / "experiments" / "results.csv"
 
 SEED = 42
