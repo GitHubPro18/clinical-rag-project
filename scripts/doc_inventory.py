@@ -24,6 +24,12 @@ import pandas as pd
 from rag import config as C
 
 
+# Documents removed from the indexed corpus. Keep the reason here so a rebuild does not bring them back.
+#   pubmed:NCT03924869_39298144: the PubMed record tagged NCT03924869 is the LUSTRE paper (SBRT vs
+#   hypofractionated radiotherapy), not KEYNOTE-867. q013a/b gold points at pdf:NCT03924869 instead.
+EXCLUDED_DOC_IDS = {"pubmed:NCT03924869_39298144"}
+
+
 def _safe(doc_id: str) -> str:
     return doc_id.replace(":", "__").replace("/", "_").replace(" ", "_")
 
@@ -70,6 +76,9 @@ def main() -> None:
     for source, files, fn in sources:
         for p in files:
             doc_id = C.doc_id_for(p)
+            if doc_id in EXCLUDED_DOC_IDS:
+                print(f"- skipped (excluded): {doc_id}")
+                continue
             try:
                 text, units = fn(p)
             except Exception as e:  # keep going; report at the end

@@ -70,3 +70,6 @@ Copyright (c) 2026 Andres Rogers).
 - **Not comparable with their published numbers:** different chunking and a different definition of a hit.
 
 Report it beside the golden set, never instead of it: `with_id` minus `no_id` is how much the trial name was helping.
+
+## Split: fact-aware, not reshuffled
+`make_splits.py` keeps `with_id`/`no_id` pairs together, but it does not know which facts questions share. Four records were moved into `test` by hand so that no gold fact appears in both `dev` and `test`: `q019a`/`q019b` (IMforte PFS), `q022` (IMforte vs KRYSTAL-12 HR) and `q030` (KRYSTAL-12 vs EVOKE-01 PFS). Re-running `make_splits.py` reshuffles everything and undoes this, so do not re-run it without re-applying these assignments.
