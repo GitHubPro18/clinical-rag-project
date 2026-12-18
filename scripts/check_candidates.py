@@ -16,19 +16,13 @@ Promote verified items into eval/golden_set.jsonl yourself after reading them.
 from __future__ import annotations
 
 import json
-import re
 import sys
 import unicodedata
 from pathlib import Path
 
 from rag import config as C
+from rag.sections import detect_section  # shared with the chunker, see src/rag/sections.py
 
-HEAD = re.compile(
-    r"^\s*(abstract|introduction|background|methods|patients and methods|materials and methods|"
-    r"results|discussion|conclusions?)\s*$",
-    re.I | re.M,
-)
-FDA_MARK = re.compile(r"^=== SECTION: (\w+) ===$", re.M)
 
 
 def text_of(doc_id: str) -> str | None:
@@ -56,44 +50,7 @@ def find_quote(text: str, quote: str) -> int | None:
     return idx[pos] if pos >= 0 else None
 
 
-def coarse(name: str) -> str:
-    n = name.lower()
-    if "method" in n:
-        return "Methods"
-    if n in ("results",):
-        return "Results"
-    if n in ("discussion", "conclusion", "conclusions"):
-        return "Discussion"
-    if n in ("introduction", "background"):
-        return "Introduction"
-    return "Abstract"
 
-
-def detect_section(doc_id: str, text: str, pos: int) -> str:
-    if doc_id.startswith("fda:"):
-        last = None
-        for m in FDA_MARK.finditer(text):
-            if m.start() <= pos:
-                last = m.group(1)
-        return last or "?"
-    if doc_id.startswith("pubmed:"):
-        return "?"
-    heads = [(m.start(), m.group(1).lower()) for m in HEAD.finditer(text)]
-    a = next((h for h in heads if h[1] == "abstract"), None)
-    if a:
-        after = [h for h in heads if h[0] > a[0]]
-        end = next((h[0] for h in after if h[1] in ("introduction",)), None)
-        if end is None:
-            end = next((h[0] for h in after if "method" in h[1]), len(text))
-        if a[0] <= pos < end:
-            return "Abstract"
-        if pos < a[0]:
-            return "Front matter"
-    last = None
-    for h in heads:
-        if h[0] <= pos:
-            last = h[1]
-    return coarse(last) if last else "Front matter"
 
 
 def check_ref(g: dict, tag: str, status: list[str]) -> int:

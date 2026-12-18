@@ -154,6 +154,27 @@ experiments/results.csv
 notebooks/                      # thin, one per stage; logic lives in src/
 ```
 
+## Issues found in Stage 1 (fix at the stage named, not before)
+Recorded so each fix becomes its own experiment. Nothing here has been changed in code yet.
+
+| # | Issue found | Evidence | Fix at |
+|---|---|---|---|
+| 1 | Chunk section label is the section at the chunk's **start**; chunks that cross a boundary get the wrong or mixed label | Known limit of the naive chunker | Stage 2 (section-aware / parent-child) |
+| 2 | About 20% of token chunks **start in the middle of a word** (2,938 of 14,927) because windows cut on sub-word tokens | `scripts/inspect_chunks.py` | Stage 2 (snap to word or sentence boundaries; compare against the baseline) |
+| 3 | PDF `=== PAGE n ===` markers sit **inside chunk text** (all 29 PDFs); per-page noise, tables detached from captions | Problem 9 | Stage 2 (strip, keep page number as metadata) |
+| 4 | PubMed files have **no sections** (label `?` on 1,516 chunks), so section-level gold cannot be matched for them | `detect_section` returns `?` for PubMed | Stage 2 (derive sections from the XML or abstract structure) |
+| 5 | **FDA labels are 81% of the index** (12,058 of 14,927 chunks) and can crowd out trial text | Problem 10 | Stage 3 (metadata filters, per-source quotas) and Stage 4 (fusion) |
+| 6 | The **chunker depends on the embedder's tokenizer**. Changing the embedder changes the chunks, so an index built with one model fails to open with another (by design) | Index metadata guard | Stage 3 (re-chunk and re-index per embedder; compare on equal chunking where possible) |
+| 7 | Gold quotes only survive chunking if shorter than the overlap or lucky about boundaries. All 60 refs (54 primary + 6 `alt_refs`) are inside one chunk today | Coverage check in `inspect_chunks.py` | Re-run after **any** chunk change (Stage 2, 6) |
+| 8 | **Index build is not resumable and has no progress output.** A build was cut off at 4,352 of 14,927 chunks; `build_index` rebuilds from scratch each time | Chroma collection count | Stage 1 step 3 (rerun in background; add progress and optional batching resume) |
+| 9 | `check_candidates` / `detect_section` for FDA is slow when called per position, and documents are tokenized twice during inspection | Slow equivalence check in step 1 | Low priority; only if it blocks Stage 2 sweeps |
+| 10 | No unit test uses the **real tokenizer** (tests use fakes so nothing downloads). Token windows are only verified by the script | `tests/fakes.py` | Stage 3 (optional marked test, skipped when the model is not cached) |
+| 11 | **Golden set:** `make_splits.py` would undo the hand-fixed fact-aware split (q022/q030 stay in test); a leak was missed by exact-quote comparison and caught only by review | Split audit | Stage 9 (guard `make_splits`, compare gold facts not just quotes) |
+| 12 | **Golden set balance:** unanswerable is 10 vs target 8; `eval/README.md` still says "21 so far" and `README.md` stage checklist is stale | Stage 0 review | Before Stage 9 report |
+| 13 | `eval/final_audit.md` is untracked; the mislabeled PubMed record `pubmed__NCT03924869_39298144` is excluded only in `doc_inventory.py` | Git status, quarantine | Before the final write-up |
+| 14 | Dev and test results (k=5 and 10, per question type, with_id vs no_id, bootstrap CIs) and `experiments/stage1.md` do not exist yet | Retrieval and `run_eval` not built | Stage 1 steps 4-5 |
+| 15 | **FDA chunks contain raw markup** (HTML-style table tags such as `styleCode`/`valign`) and `=== SECTION ===` markers inside the chunk text, which dilutes the embeddings | `scripts/explore_index.py` nearest-neighbour output | Stage 2 (strip markup and markers before chunking; re-run the gold coverage check) |
+
 ## Open items
 - The problem statement and evaluation criteria were not in the repo README. Paste them and each stage gets mapped to the graded criteria.
 - Check machine RAM/GPU to pick the Ollama model size.
